@@ -24,13 +24,14 @@ async function tryCode() {
   busy = true; $('#go').disabled = true; $('#go').textContent = 'جاري الفتح…'; msg.textContent = '';
   try {
     await boxReady.catch(() => (boxReady = loadBox()));
-    const raw = await derive(c, BOX.salt, BOX.iter), d = await unseal(BOX, raw);
+    let raw, d;                                      // in an Arabic line the three groups show in reverse order, so a code copied by eye is tried that way too
+    for (const v of new Set([c, c.slice(8) + c.slice(4, 8) + c.slice(0, 4)])) { raw = await derive(v, BOX.salt, BOX.iter); d = await unseal(BOX, raw); if (d) break; }
     if (d) { mem(KEY, to64(raw)); await start(d, raw); } else msg.textContent = 'الرمز غير صحيح. راجع الأرقام في الرسالة التي وصلتك.';
   } catch (e) { console.error(e); msg.textContent = 'تعذّر الفتح. تأكد من الاتصال وحاول مرة أخرى.'; }
   busy = false; $('#go').disabled = false; $('#go').textContent = 'افتح الشجرة';
 }
 $('#lockForm').addEventListener('submit', e => { e.preventDefault(); tryCode(); });
-$('#code').addEventListener('input', e => { const c = digits(e.target.value).slice(0, 12); e.target.value = four(c); $('#lockMsg').textContent = ''; if (c.length === 12) tryCode(); });
+$('#code').addEventListener('input', e => { const c = digits(e.target.value).slice(0, 12); const at = digits(e.target.value.slice(0, e.target.selectionStart)).length, end = at + Math.floor(Math.max(0, Math.min(at, 12) - 1) / 4); e.target.value = four(c); e.target.setSelectionRange(end, end); $('#lockMsg').textContent = ''; if (c.length === 12) tryCode(); });
 
 /* ================= model ================= */
 let T, A = null, mode, P = [], byId = new Map(), root, fork, cur, view = 'browse';
@@ -433,7 +434,7 @@ function review() {
 
 /* ================= owner: the management page ================= */
 const site = () => location.origin + location.pathname;
-const invite = role => `${T.title}\n${site()}\nالرمز: ${four(A.codes[role])}`;
+const invite = role => `${T.title}\n${site()}\nالرمز:\n${A.codes[role]}`;
 function adminPage() {
   const asks = P.filter(p => p.q || !p.n), codeCard = (role, h, t, share) => `<div class="cardx"><h4>${h}</h4><p>${t}</p><div class="code">${four(A.codes[role])}</div><div class="two">${share ? `<button class="second" data-do="invite" data-arg="${role}">انسخ الدعوة</button>` : ''}<button class="txt" data-do="recode" data-arg="${role}">أصدر رمزاً جديداً</button></div></div>`;
   return `<div class="adm"><h2>إدارة الشجرة</h2><p>كل ما هنا يظهر لك وحدك.</p>
