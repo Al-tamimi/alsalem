@@ -15,10 +15,10 @@ const setTitle = t => { document.title = t; $$('.ttl').forEach(e => e.textConten
 const night = matchMedia('(prefers-color-scheme:dark)'); let look = mem(LOOK);      // the visitor's own choice; until one is made, the device decides
 function paint() {
   const dark = look ? look === 'dark' : night.matches; document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  $('#look').innerHTML = dark ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></svg>فاتح' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.3 8.3 0 0 1 9.5 4 8.3 8.3 0 1 0 20 14.5Z"/></svg>غامق';
-  $('#look').setAttribute('aria-label', dark ? 'حوّل إلى الوضع الفاتح' : 'حوّل إلى الوضع الغامق');
+  const face = dark ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></svg>فاتح' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.3 8.3 0 0 1 9.5 4 8.3 8.3 0 1 0 20 14.5Z"/></svg>غامق';
+  $$('.look').forEach(b => { b.innerHTML = face; b.setAttribute('aria-label', dark ? 'حوّل إلى الوضع الفاتح' : 'حوّل إلى الوضع الغامق'); });
 }
-$('#look').addEventListener('click', () => { look = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; mem(LOOK, look); paint(); });
+$$('.look').forEach(b => b.addEventListener('click', () => { look = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; mem(LOOK, look); paint(); }));
 night.addEventListener?.('change', paint); paint();
 
 /* ================= lock ================= */
