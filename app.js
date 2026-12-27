@@ -513,7 +513,8 @@ async function start(d, raw) {
   if (back && await fingerprint(back.T, back.A) === from) { back = null; mem(DRAFT, null); }
   const same = back && back.from === from;
   if (same) { T = back.T; A = {...back.A, token: A.token, repo: A.repo, mail: A.mail}; log = back.log; }
-  setTitle(T.title); model(); $('#lock').hidden = true; $('#app').hidden = false; firstOpen(); cur = root; bar();
+  setTitle(T.title); model(); $('#lock').hidden = true; $('#app').hidden = false; dispatchEvent(new CustomEvent('opened', {detail: mode}));      // for the counter
+  firstOpen(); cur = root; bar();
   lastHash = null; route(); addEventListener('hashchange', route);
   if (back && !same) ask('عندك تعديلات قديمة لم تُنشر', `نُشرت نسخة أحدث بعدها. التعديلات: ${back.log.map(esc).join('؛ ')}`, 'احذف القديمة وابدأ من الأحدث', () => mem(DRAFT, null));
   else if (back) toast('رجعت تعديلاتك التي لم تُنشر');
