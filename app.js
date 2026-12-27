@@ -462,6 +462,7 @@ const actions = {
   pdf(kind) {
     const w = window.open('', '_blank'); if (!w) return toast('المتصفح منع النافذة. اسمح بالنوافذ المنبثقة ثم حاول.');
     const t = {...T, updated: today()}; w.document.write(kind === 'poster' ? poster(t) : book(t, {guest: kind === 'guest'})); w.document.close();
+    w.document.title = `${T.title} - ${{family: 'نسخة الأسرة', guest: 'نسخة عامة', poster: 'لوحة كبيرة'}[kind]} - ${t.updated}`;   // the name the saved file gets
     setTimeout(async () => { try { await w.document.fonts.ready; } catch (e) {} w.focus(); w.print(); }, 1200);
   },
   csv() {
