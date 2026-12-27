@@ -38,7 +38,7 @@ h1,h2,h3{font-family:"Aref Ruqaa","IBM Plex Sans Arabic",serif;font-weight:700;l
 
 /* ---------- lock ---------- */
 #lock{position:fixed;inset:0;background:#17263c;color:#f3efe9;display:flex;flex-direction:column;overflow:auto}
-#lock .pic{flex:1 1 52%;min-height:230px;display:grid;place-items:center;padding:18px 18px 0}
+#lock .pic{flex:1 1 52%;min-height:270px;display:grid;place-items:center;padding:62px 18px 0}
 #lock .pic svg{width:min(100%,560px);height:100%;max-height:56vh}
 #lock .pic path{fill:none;stroke:#5d7796;stroke-width:1.7}
 #lock .pic circle{fill:#e5ad74}
@@ -59,7 +59,7 @@ h1,h2,h3{font-family:"Aref Ruqaa","IBM Plex Sans Arabic",serif;font-weight:700;l
 :root[data-theme=light] #lock .look{background:#fff;color:#17263c;box-shadow:0 0 0 1px #d8dee7}:root[data-theme=light] #lock .look svg{stroke:#9c4f1f}
 @media (min-width:900px){
   #lock{flex-direction:row;align-items:center}
-  #lock .pic{height:100%;flex:1 1 58%}#lock .pic svg{width:min(100%,720px);max-height:86vh}
+  #lock .pic{height:100%;flex:1 1 58%;padding-top:18px}#lock .pic svg{width:min(100%,720px);max-height:86vh}
   #lock form{flex:0 0 440px;margin:0;margin-inline-end:6vw;padding:0}
 }
 
