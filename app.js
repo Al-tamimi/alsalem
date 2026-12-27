@@ -69,7 +69,7 @@ function page(p) {
   </section>
   ${owner() ? `<div class="tools"><button class="main" data-add="${p.id}">أضف ابناً أو بنتاً</button><button class="second" data-edit="${p.id}">عدّل البيانات</button></div>` : ''}
   ${p.q && !guest() ? `<div class="ask"><b>يحتاج تأكيداً</b>${esc(p.q)}</div>` : ''}
-  ${p.kids.length ? `<section class="sec"><h3>${p === fork ? 'الأبناء، وهم رؤوس الفروع' : 'الأبناء والبنات'}<small>${kidsTxt(p)}</small></h3><div class="rows">${p.kids.map(row).join('')}</div></section>` : ''}
+  ${p.kids.length ? `<section class="sec"><h3>${p === fork ? 'الأبناء، وهم رؤوس الفروع' : 'الأبناء والبنات'} <small>${kidsTxt(p)}</small></h3><div class="rows">${p.kids.map(row).join('')}</div></section>` : ''}
   ${kin(isF(p) ? 'الزوج' : 'الزوجة', p.s)}${kin('الأم', p.m)}
   ${p.o ? `<section class="sec"><h3>نبذة</h3><p style="margin:0 4px;white-space:pre-line">${esc(p.o)}</p></section>` : ''}
   ${sibs.length ? `<section class="sec"><h3>الإخوة والأخوات</h3><div class="pills">${sibs.map(s => `<button class="pill" ${go(s)}>${esc(small(s))}</button>`).join('')}</div></section>` : ''}
