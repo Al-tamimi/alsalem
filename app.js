@@ -296,7 +296,7 @@ function noteForm(p) {                              // a relative's note, sent b
 }
 
 /* ================= owner: every change goes through edit() ================= */
-let undo = [], log = [], base = 0, clean = '';      // base = the published version these edits start from
+let undo = [], log = [], base = 0, from = '', clean = '';      // base, from = the published version these edits start from, and its fingerprint
 const rec = id => T.people.find(x => x.id === id);
 const tidy = s => String(s || '').replace(/\s+/g, ' ').trim();
 const nameId = p => `${label(p)} (رقم ${p.id})`;
@@ -313,9 +313,9 @@ function bar() {
   const b = $('#bar'); b.hidden = !log.length; document.body.classList.toggle('dirty', !!log.length);
   b.innerHTML = `<b>${count(log.length, 'تعديل واحد لم يُنشر', 'تعديلان لم يُنشرا', 'تعديلات لم تُنشر', 'تعديلاً لم يُنشر')}</b>${undo.length ? '<button data-do="undo">تراجع</button>' : ''}<button class="pub" data-do="review">انشر</button>`;
 }
-async function saveDraft(extra = {}) {              // unfinished work survives closing the page, encrypted with the owner's key
+async function saveDraft() {              // unfinished work survives closing the page, encrypted with the owner's key
   if (!log.length) return mem(DRAFT, null);
-  try { mem(DRAFT, JSON.stringify(await enc({base, T, A, log, ...extra}, RAW))); } catch (e) { console.error(e); }
+  try { mem(DRAFT, JSON.stringify(await enc({from, T, A, log}, RAW))); } catch (e) { console.error(e); }
 }
 const kin = (p, s = new Set()) => { s.add(p.id); p.kids.forEach(k => kin(k, s)); return s; };
 
@@ -398,8 +398,10 @@ async function live() {
   const j = await (await gh('contents/data.json?ref=main', {headers: {Accept: 'application/vnd.github.object+json'}})).json();
   return {sha: j.sha, box: j.content ? JSON.parse(new TextDecoder().decode(un64(j.content))) : await rawBox('main')};
 }
+const fingerprint = async (t, a) => a ? to64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([t.title, t.contact, t.phone, t.people, a.codes]))))) : '';
 async function packed(rev) { T.rev = rev; T.updated = today(); return seal(T, A, BOX.salt, BOX.iter); }
-function published(b) {
+async function published(b) {
+  from = await fingerprint(T, A);
   BOX = b; base = b.rev; log = []; undo = []; clean = JSON.stringify({T, A}); mem(DRAFT, null);
   if (A.keys.owner !== to64(RAW)) { RAW = un64(A.keys.owner); mem(KEY, A.keys.owner); }
   refresh();
@@ -411,7 +413,7 @@ async function publish(over) {
     if (now.box.rev !== base && !over) return ask('نُشرت نسخة أحدث من جهاز آخر', 'إذا تابعت ستحل نسختك محل تلك النسخة. وتبقى النسخة الأخرى محفوظة في «النسخ السابقة».', 'انشر نسختي', () => { review(); publish(true); }, true);
     const box = await packed(now.box.rev + 1), body = {message: 'Update the tree', content: to64(new TextEncoder().encode(JSON.stringify(box))), sha: now.sha, branch: 'main', committer: {name: 'alsalem-tree', email: A.mail}};
     await gh('contents/data.json', {method: 'PUT', body: JSON.stringify(body)});
-    published(box); dlg.close(); toast('نُشرت التعديلات. تظهر للجميع خلال دقيقتين تقريباً.', 5000);
+    await published(box); dlg.close(); toast('نُشرت التعديلات. تظهر للجميع خلال دقيقتين تقريباً.', 5000);
   } catch (e) {
     console.error(e); T.rev = base;
     const m = [401, 403, 404].includes(e.status) ? 'توقفت صلاحية النشر. تعديلاتك محفوظة في هذا الجهاز. اطلب ممن جهّز الموقع تجديدها.' : e.status === 409 ? 'تغيّر الملف أثناء النشر. اضغط انشر مرة أخرى.' : 'لم يكتمل النشر. تعديلاتك محفوظة في هذا الجهاز. تأكد من الاتصال وحاول مرة أخرى.';
@@ -424,7 +426,7 @@ function review() {
   if (A.token) { sheet('نشر التعديلات', 'بعد النشر يراها كل من عنده الرابط والرمز.', `${list}<p class="w note" id="pmsg" role="alert"></p><button type="button" class="main w" id="send">انشر الآن</button>${drop}`); $('#send').addEventListener('click', () => publish()); }
   else {
     sheet('إرسال التعديلات', 'النشر المباشر لم يُفعّل بعد. نزّل ملف التعديلات وأرسله إلى من جهّز لك الموقع ليضعه فيه. الملف مشفّر.', `${list}<button type="button" class="main w" id="send">نزّل ملف التعديلات</button>${drop}`);
-    $('#send').addEventListener('click', async () => { const b = await packed(base + 1); T.rev = base; save('data.json', JSON.stringify(b), 'application/json'); await saveDraft({sent: base + 1}); toast('نزل الملف data.json. أرسله كما هو.', 5000); });
+    $('#send').addEventListener('click', async () => { const b = await packed(base + 1); T.rev = base; save('data.json', JSON.stringify(b), 'application/json'); toast('نزل الملف data.json. أرسله كما هو.', 5000); });
   }
   $('#drop').addEventListener('click', () => ask('تجاهل كل التعديلات؟', 'ترجع الشجرة إلى آخر نسخة منشورة.', 'تجاهلها', () => { const s = JSON.parse(clean); T = s.T; A = s.A; log = []; undo = []; refresh(); }, true));
 }
@@ -491,11 +493,13 @@ async function start(d, raw) {
   $('nav [data-v=admin]').hidden = !owner();
   let back = null;
   if (owner() && mem(DRAFT)) try { back = await dec(JSON.parse(mem(DRAFT)), raw); } catch (e) { mem(DRAFT, null); }
-  if (back?.sent && base >= back.sent) { back = null; mem(DRAFT, null); }
-  if (back && back.base === base) { T = back.T; A = {...back.A, token: A.token, repo: A.repo, mail: A.mail}; log = back.log; }
+  from = await fingerprint(T, A);                         // compare what is written, not version numbers: turning on publishing also makes a new version
+  if (back && await fingerprint(back.T, back.A) === from) { back = null; mem(DRAFT, null); }
+  const same = back && back.from === from;
+  if (same) { T = back.T; A = {...back.A, token: A.token, repo: A.repo, mail: A.mail}; log = back.log; }
   setTitle(T.title); model(); $('#lock').hidden = true; $('#app').hidden = false; firstOpen(); cur = root; bar();
   lastHash = null; route(); addEventListener('hashchange', route);
-  if (back && back.base !== base) ask('عندك تعديلات قديمة لم تُنشر', `نُشرت نسخة أحدث بعدها. التعديلات: ${back.log.map(esc).join('؛ ')}`, 'احذف القديمة وابدأ من الأحدث', () => mem(DRAFT, null));
+  if (back && !same) ask('عندك تعديلات قديمة لم تُنشر', `نُشرت نسخة أحدث بعدها. التعديلات: ${back.log.map(esc).join('؛ ')}`, 'احذف القديمة وابدأ من الأحدث', () => mem(DRAFT, null));
   else if (back) toast('رجعت تعديلاتك التي لم تُنشر');
 }
 (async () => {
