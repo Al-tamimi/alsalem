@@ -4,12 +4,22 @@
 const {GEN, esc, count, persons, link, isF, label, brief, joint, full, kidsTxt, derive, seal, unseal, enc, dec, to64, un64, newCode, today, radial, polar, curve, book, poster} = Tree;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const mem = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} return null; };
-const KEY = 'alsalem.key', DRAFT = 'alsalem.draft';
+const KEY = 'alsalem.key', DRAFT = 'alsalem.draft', LOOK = 'alsalem.look';
 const wide = () => matchMedia('(min-width:900px)').matches;
 let toastT; const toast = (m, ms = 3200) => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, ms); };
 const digits = s => String(s).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 0x6f0).replace(/\D/g, '');
 const four = c => c.replace(/(\d{4})(?=\d)/g, '$1 ');
 const setTitle = t => { document.title = t; $$('.ttl').forEach(e => e.textContent = t); };
+
+/* ================= dark or light ================= */
+const night = matchMedia('(prefers-color-scheme:dark)'); let look = mem(LOOK);      // the visitor's own choice; until one is made, the device decides
+function paint() {
+  const dark = look ? look === 'dark' : night.matches; document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  $('#look').innerHTML = dark ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></svg>فاتح' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.3 8.3 0 0 1 9.5 4 8.3 8.3 0 1 0 20 14.5Z"/></svg>غامق';
+  $('#look').setAttribute('aria-label', dark ? 'حوّل إلى الوضع الفاتح' : 'حوّل إلى الوضع الغامق');
+}
+$('#look').addEventListener('click', () => { look = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; mem(LOOK, look); paint(); });
+night.addEventListener?.('change', paint); paint();
 
 /* ================= lock ================= */
 let BOX, RAW;                                       // the encrypted file as published, and this visitor's key
@@ -443,7 +453,7 @@ function adminPage() {
   <section class="sec"><h3>من يفتح الشجرة</h3>
     ${codeCard('family', 'رمز الأسرة', 'يعرض كل الأسماء، بلا تعديل.', 1)}${codeCard('guest', 'رمز الضيوف', 'تظهر النساء باسم «كريمة»، بلا تعديل.', 1)}${codeCard('owner', 'رمز الإدارة', 'من عنده هذا الرمز يعدّل ويحذف وينشر. لا ترسله إلا لمن يشاركك الإدارة.')}</section>
   <section class="sec"><h3>عن الشجرة</h3><div class="cardx"><label>العنوان<input id="s-title" value="${esc(T.title)}"></label><label>من يستقبل ملاحظات الأسرة<input id="s-contact" value="${esc(T.contact)}" placeholder="الاسم"></label><label>رقم الواتساب لاستقبالها<input id="s-phone" inputmode="tel" dir="ltr" value="${esc(T.phone)}" placeholder="05xxxxxxxx"></label><button class="second" data-do="about">احفظ</button></div></section>
-  <section class="sec"><h3>نسخ وملفات</h3><div class="cardx"><p>تُبنى من آخر تعديلاتك. تُفتح في نافذة جديدة، ومنها اختر «حفظ كملف PDF». الأفضل من اللابتوب.</p><div class="two"><button class="second" data-do="pdf" data-arg="family">PDF للأسرة</button><button class="second" data-do="pdf" data-arg="guest">PDF عامة</button><button class="second" data-do="pdf" data-arg="poster">لوحة كبيرة</button><button class="second" data-do="csv">السجل لـExcel</button></div></div></section>
+  <section class="sec"><h3>نسخ وملفات</h3><div class="cardx"><p>تُبنى من آخر تعديلاتك. تُفتح في نافذة جديدة، ومنها اختر «حفظ كملف PDF». الأفضل من اللابتوب.</p><div class="two"><button class="second" data-do="pdf" data-arg="family">PDF للأسرة</button><button class="second" data-do="pdf" data-arg="guest">PDF عامة</button><button class="second" data-do="poster">لوحة كبيرة</button><button class="second" data-do="csv">السجل لـExcel</button></div></div></section>
   <div class="foot"><span>آخر تحديث ${esc(T.updated)}</span><button id="out">خروج</button></div></div>`;
 }
 const actions = {
@@ -459,10 +469,14 @@ const actions = {
     if (['title', 'contact', 'phone'].every(k => n[k] === T[k])) return toast('لا يوجد تغيير');
     edit('تعديل بيانات الشجرة', () => Object.assign(T, n)); toast('حُفظ. اضغط انشر ليظهر للجميع.');
   },
+  poster() {
+    const f = sheet('اللوحة الكبيرة', 'ورقة واحدة فيها كل الأسماء. اختر لونها.', '<button type="button" class="second w" data-p="poster" style="background:#fff;color:#17263c">فاتحة، للطباعة</button><button type="button" class="second w" data-p="night" style="background:#17263c;color:#f3efe9;border-color:#5d7796">غامقة، للعرض والإرسال</button>');
+    f.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { dlg.close(); actions.pdf(b.dataset.p); } });
+  },
   pdf(kind) {
     const w = window.open('', '_blank'); if (!w) return toast('المتصفح منع النافذة. اسمح بالنوافذ المنبثقة ثم حاول.');
-    const t = {...T, updated: today()}; w.document.write(kind === 'poster' ? poster(t) : book(t, {guest: kind === 'guest'})); w.document.close();
-    w.document.title = `${T.title} - ${{family: 'نسخة الأسرة', guest: 'نسخة عامة', poster: 'لوحة كبيرة'}[kind]} - ${t.updated}`;   // the name the saved file gets
+    const t = {...T, updated: today()}; w.document.write(kind === 'poster' || kind === 'night' ? poster(t, {dark: kind === 'night'}) : book(t, {guest: kind === 'guest'})); w.document.close();
+    w.document.title = `${T.title} - ${{family: 'نسخة الأسرة', guest: 'نسخة عامة', poster: 'لوحة كبيرة', night: 'لوحة كبيرة غامقة'}[kind]} - ${t.updated}`;   // the name the saved file gets
     setTimeout(async () => { try { await w.document.fonts.ready; } catch (e) {} w.focus(); w.print(); }, 1200);
   },
   csv() {

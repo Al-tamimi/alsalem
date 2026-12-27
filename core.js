@@ -220,10 +220,11 @@ u{text-decoration:none;color:#a2451a;font-weight:700;margin-right:1mm}
 table{width:100%;border-collapse:collapse;table-layout:fixed}th{text-align:right;font-size:12.5pt;background:#f8ecdf;padding:1.5mm 3mm}th:first-child{width:34mm}td{height:12mm}th,td{border:.3mm solid #c5ccd6}`;
 
 /** One A1 sheet with every name, to be printed large or zoomed on a phone. */
-function poster(t, {guest = false} = {}) {
+function poster(t, {guest = false, dark = false} = {}) {
   if (guest) t = guestCopy(t);
+  const bg = dark ? '#17263c' : '#fff', lift = c => dark ? '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * .55 + 255 * .45).toString(16)).join('') : c;   // on dark paper, lines and dots need a lighter tone of the branch colour
   const {P, top, fork} = link(t), {rings, arc} = radial(top), RING = 260 / rings, fs = Math.min(5.2, arc(RING) * .92);
-  const lines = P.filter(p => p.up).map(p => `<path d="${curve((p.gen - 2) * RING, p.up.a, (p.gen - 1) * RING, p.a)}" stroke="${p.color}"/>`).join('');
+  const lines = P.filter(p => p.up).map(p => `<path d="${curve((p.gen - 2) * RING, p.up.a, (p.gen - 1) * RING, p.a)}" stroke="${lift(p.color)}"/>`).join('');
   const marks = P.map(p => {
     const [x, y] = polar((p.gen - 1) * RING, p.a), c = p.color;
     if (p === top) return `<circle r="15" fill="${c}" stroke="#c98549" stroke-width="1.2"/><text text-anchor="middle" y="3" font-size="9" class="w">${esc(p.n)}</text>`;
@@ -232,17 +233,17 @@ function poster(t, {guest = false} = {}) {
       const s = esc(label(p)), wide = 5.6 * (.62 * s.length + 1.1) / 2 + 2, tall = 6.1;
       const level = p.gen < 5 && !P.some(o => o !== p && o !== top && [0, 5, 10].some(e => { const [u, v] = polar((o.gen - 1) * RING + (o.kids.length ? 0 : e), o.a); return Math.abs(u - x) < wide && Math.abs(v - y) < tall; }));   // large and flat only where it covers nobody
       const z = level ? 5.6 : fs * 1.08, wd = z * (.62 * s.length + 1.1), h = z * (level ? 1.45 : 1.3);
-      return `<g transform="translate(${f2([x, y])}) rotate(${(level ? 0 : flip ? deg + 180 : deg).toFixed(2)})"><rect x="${-wd / 2}" y="${-h / 2}" width="${wd}" height="${h}" rx="${h / 2}" fill="${c}" stroke="#fff" stroke-width=".6"/><text text-anchor="middle" y="${z * .33}" font-size="${z}" class="w">${s}</text></g>`;
+      return `<g transform="translate(${f2([x, y])}) rotate(${(level ? 0 : flip ? deg + 180 : deg).toFixed(2)})"><rect x="${-wd / 2}" y="${-h / 2}" width="${wd}" height="${h}" rx="${h / 2}" fill="${c}" stroke="${dark ? lift(c) : '#fff'}" stroke-width=".6"/><text text-anchor="middle" y="${z * .33}" font-size="${z}" class="w">${s}</text></g>`;
     }
-    return `<g transform="translate(${f2([x, y])}) rotate(${(flip ? deg + 180 : deg).toFixed(2)})"><circle r="1.15" fill="${isF(p) ? '#fff' : c}" stroke="${c}" stroke-width=".5"/><text x="${flip ? -2.3 : 2.3}" y="${fs * .33}" text-anchor="${flip ? 'end' : 'start'}" font-size="${fs.toFixed(2)}">${esc(brief(p))}</text></g>`;
+    return `<g transform="translate(${f2([x, y])}) rotate(${(flip ? deg + 180 : deg).toFixed(2)})"><circle r="1.15" fill="${isF(p) ? bg : lift(c)}" stroke="${lift(c)}" stroke-width=".5"/><text x="${flip ? -2.3 : 2.3}" y="${fs * .33}" text-anchor="${flip ? 'end' : 'start'}" font-size="${fs.toFixed(2)}">${esc(brief(p))}</text></g>`;
   }).join('');
-  const key = fork.kids.filter(b => b.kids.length).map(b => `<span><i style="background:${b.color}"></i>${isF(b) ? 'ذرية' : 'فرع'} ${esc(label(b))} <small>${b.desc + 1}</small></span>`).join('');
+  const key = fork.kids.filter(b => b.kids.length).map(b => `<span><i style="background:${lift(b.color)}"></i>${isF(b) ? 'ذرية' : 'فرع'} ${esc(label(b))} <small>${b.desc + 1}</small></span>`).join('');
   return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(t.title)}</title>${FONT}<style>@page{size:594mm 841mm;margin:0}${BASE}
-body{width:594mm;height:841mm;position:relative;overflow:hidden;background:#fff}
+body{width:594mm;height:841mm;position:relative;overflow:hidden;background:${bg}}
 h1{position:absolute;top:26mm;width:100%;margin:0;text-align:center;font:700 150pt/1.3 "Aref Ruqaa",serif;color:#17263c}
 .t{position:absolute;top:120mm;left:14mm;width:566mm;height:612mm}.t text{font-family:"IBM Plex Sans Arabic";font-weight:600;fill:#1a2230;direction:ltr}.t text.w{fill:#fff}.t path{fill:none;stroke-width:.6;stroke-opacity:.55}
 .key{position:absolute;bottom:48mm;width:100%;display:flex;justify-content:center;gap:26mm;font-size:34pt;font-weight:600}.key i{display:inline-block;width:10mm;height:10mm;border-radius:50%;margin-left:5mm;vertical-align:-.6mm}.key small{font-weight:400;color:#5b6676;font-size:28pt}
-.b{position:absolute;bottom:24mm;width:100%;text-align:center;font-size:24pt;color:#5b6676;margin:0}</style></head><body><h1>${esc(t.title)}</h1>
+.b{position:absolute;bottom:24mm;width:100%;text-align:center;font-size:24pt;color:#5b6676;margin:0}${dark ? '\nbody{color:#eaeef5}h1{color:#f3efe9}.t text{fill:#eaeef5}.t path{stroke-opacity:.75}.key small,.b{color:#b4c0d0}' : ''}</style></head><body><h1>${esc(t.title)}</h1>
 <svg class="t" viewBox="${frame(P, p => polar((p.gen - 1) * RING + 14, p.a), 3)}">${lines}${marks}</svg><div class="key">${key}</div>
 <p class="b">${persons(P.length)} · كل حلقة جيل · الدائرة المفرّغة لبنت · ${guest ? 'نسخة عامة' : 'نسخة خاصة بالأسرة'} · ${esc(t.updated)}</p></body></html>`;
 }

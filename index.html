@@ -22,10 +22,10 @@
 :root{color-scheme:light;
   --bg:#eef0f4;--paper:#ffffff;--ink:#1a2230;--muted:#5a6576;--line:#d8dee7;--gold:#9c4f1f;--goldline:#d08a4e;--goldsoft:#f9ebde;
   --green:#17263c;--link:#b3bfce;--field:#fff;--dot:#d6dce5;--bad:#a92b2b}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;
+:root[data-theme=dark]{color-scheme:dark;
   --bg:#0f1724;--paper:#182335;--ink:#eaeef5;--muted:#a3b0c2;--line:#2c3b51;--gold:#e6ae78;--goldline:#e0a56b;--goldsoft:#33302f;
-  --green:#121f33;--link:#4a5f7c;--field:#111b2a;--dot:#1d2a3d;--bad:#f09a90}}
-@media (prefers-color-scheme:dark){.main{background:#e5ad74!important;color:#17263c!important}}
+  --green:#121f33;--link:#4a5f7c;--field:#111b2a;--dot:#1d2a3d;--bad:#f09a90}
+:root[data-theme=dark] .main{background:#e5ad74!important;color:#17263c!important}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%}
@@ -57,11 +57,13 @@ h1,h2,h3{font-family:"Aref Ruqaa","IBM Plex Sans Arabic",serif;font-weight:700;l
 
 /* ---------- shell ---------- */
 #app{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
-header{background:var(--green);color:#f3efe9;padding:10px 16px 12px;display:grid;gap:10px;z-index:6}
+header{background:var(--green);color:#f3efe9;padding:10px 16px 12px;display:grid;grid-template-columns:1fr auto;gap:10px;z-index:6}
 header h1{font-size:23px}
 header h1 button{all:unset;cursor:pointer}
 header h1 button:focus-visible{outline:3px solid var(--goldline)}
-.search{position:relative}
+.search{position:relative;grid-column:1/-1}
+#look{display:flex;align-items:center;gap:6px;height:40px;margin:-3px 0;padding:0 11px;border:0;border-radius:11px;background:rgba(255,255,255,.14);color:#f3efe9;font-size:14px;font-weight:500}
+#look svg{width:18px;height:18px;fill:none;stroke:#e5ad74;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#look:focus-visible{outline:3px solid var(--goldline)}
 .search input{width:100%;height:46px;border:0;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;padding:0 44px 0 14px;font-size:16px;outline-offset:0}
 .search input::placeholder{color:#c3cede}
 .search>svg{position:absolute;right:14px;top:13px;pointer-events:none}
@@ -170,8 +172,8 @@ dialog .note{margin:0;color:var(--muted);font-size:14px}
 /* ---------- laptop: person page beside the tree ---------- */
 @media (min-width:900px){
   #app{grid-template-rows:auto minmax(0,1fr)}
-  header{grid-column:1;grid-row:1;grid-template-columns:auto minmax(220px,380px);justify-content:start;align-items:center;gap:28px;padding:12px 24px;padding-inline-end:430px}
-  header h1{font-size:27px}
+  header{grid-column:1;grid-row:1;grid-template-columns:auto minmax(200px,380px) auto;justify-content:start;align-items:center;gap:20px;padding:12px 24px;padding-inline-end:430px}
+  header h1{font-size:27px}.search{grid-column:2;grid-row:1}#look{margin:0;height:46px}
   nav{position:absolute;top:13px;left:24px;grid-auto-columns:auto;gap:4px;background:rgba(0,0,0,.25);border:0;border-radius:12px;padding:4px}
   nav button{flex-direction:row;height:38px;padding:0 16px;color:#dbe3ee;border-radius:9px;font-size:15px}
   nav button svg{width:18px;height:18px}
@@ -236,6 +238,7 @@ dialog .danger{background:#a92b2b}
 <div id="app" hidden>
   <header>
     <h1><button id="home" class="ttl">شجرة آل سالم</button></h1>
+    <button id="look" type="button"></button>
     <div class="search">
       <input id="q" type="search" placeholder="ابحث باسم أو رقم" aria-label="بحث" autocomplete="off">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#e5ad74" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
