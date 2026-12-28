@@ -12,14 +12,43 @@ const four = c => c.replace(/(\d{4})(?=\d)/g, '$1 ');
 const setTitle = t => { document.title = t; $$('.ttl').forEach(e => e.textContent = t); };
 
 /* ================= dark or light ================= */
-const night = matchMedia('(prefers-color-scheme:dark)'); let look = mem(LOOK);      // the visitor's own choice; until one is made, the device decides
+const doc = document.documentElement, night = matchMedia('(prefers-color-scheme:dark)'), calm = matchMedia('(prefers-reduced-motion:reduce)'); let look = mem(LOOK);      // the visitor's own choice; until one is made, the device decides
+$$('.look').forEach(b => b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><g class="sun"><circle cx="12" cy="12" r="4.200"/><path d="M12 2.300v2.200M12 19.500v2.200M2.300 12h2.200M19.500 12h2.200M5.140 5.140 6.700 6.700M17.300 17.300l1.560 1.560M5.140 18.860 6.700 17.300M17.300 6.700l1.560-1.560"/></g><path class="moon" d="M20.200 14.300A8.300 8.300 0 0 1 9.700 3.800a8.300 8.300 0 1 0 10.500 10.500z"/></svg><span></span>');
 function paint() {
-  const dark = look ? look === 'dark' : night.matches; document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  const face = dark ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></svg>فاتح' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.3 8.3 0 0 1 9.5 4 8.3 8.3 0 1 0 20 14.5Z"/></svg>غامق';
-  $$('.look').forEach(b => { b.innerHTML = face; b.setAttribute('aria-label', dark ? 'حوّل إلى الوضع الفاتح' : 'حوّل إلى الوضع الغامق'); });
+  const dark = look ? look === 'dark' : night.matches; doc.dataset.theme = dark ? 'dark' : 'light';
+  $$('.look').forEach(b => { b.lastChild.textContent = dark ? 'فاتح' : 'غامق'; b.setAttribute('aria-label', dark ? 'حوّل إلى الوضع الفاتح' : 'حوّل إلى الوضع الغامق'); });
+  $('meta[name=theme-color]').content = getComputedStyle(doc).getPropertyValue($('#lock').hidden ? '--green' : '--lock').trim();
 }
-$$('.look').forEach(b => b.addEventListener('click', () => { look = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; mem(LOOK, look); paint(); }));
-night.addEventListener?.('change', paint); paint();
+function tint() {                      // Safari on iPhone keeps the old colour in its own bars until something new touches the edges
+  if (!CSS.supports('-webkit-touch-callout', 'none')) return;
+  if (!$('#lock').hidden) { $$('.edge').forEach(e => e.remove()); return $('#lock').insertAdjacentHTML('beforeend', '<i class="edge" style="top:0"></i><i class="edge" style="bottom:0"></i>'); }
+  const b = document.body.style;
+  b.overflow = 'auto'; b.minHeight = 'calc(100% + 1px)'; scrollTo(0, 1);
+  requestAnimationFrame(() => requestAnimationFrame(() => { scrollTo(0, 0); b.overflow = b.minHeight = ''; }));
+}
+$$('.look').forEach(b => b.addEventListener('click', () => {      // the new look opens as a circle from the button itself
+  look = doc.dataset.theme === 'dark' ? 'light' : 'dark'; mem(LOOK, look);
+  if (!document.startViewTransition || calm.matches) { paint(); return tint(); }
+  const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const move = document.startViewTransition(paint); move.finished.then(tint);
+  move.ready.then(() => doc.animate({clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`]}, {duration: 460, easing: 'cubic-bezier(.77,0,.175,1)', pseudoElement: '::view-transition-new(root)'})).catch(() => {});
+}));
+night.addEventListener?.('change', () => { if (!look) { paint(); tint(); } }); paint();
+
+/* ================= the drawing on the lock screen ================= */
+const lock = $('#lock'), art = $('#lock .pic svg'), wait = ms => new Promise(r => setTimeout(r, Math.max(0, ms)));
+{ const g = $('#lock .ln'), f = g.cloneNode(true); f.setAttribute('class', 'fl'); g.after(f); }
+const turn = art.getAnimations?.()[0]; let pace = 1, ramp = 0, since = 0;
+function speed(to) {
+  if (!turn) return; const from = pace, id = ++ramp, t0 = performance.now();
+  const step = now => { if (id !== ramp) return; const t = Math.min(1, Math.max(0, (now - t0) / 500)); turn.playbackRate = pace = from + (to - from) * t; if (t < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+function working(on) { lock.classList.toggle('busy', on); speed(on ? 22 : 1); if (on) since = performance.now(); }
+async function unveil() {             // long enough for the drawing to be seen, then it opens into the tree
+  if (!calm.matches) await wait(1300 - (performance.now() - since));
+  lock.classList.add('open'); await wait(calm.matches ? 200 : 600); lock.hidden = true; delete doc.dataset.known; paint(); tint();
+}
 
 /* ================= lock ================= */
 let BOX, RAW;                                       // the encrypted file as published, and this visitor's key
@@ -31,14 +60,15 @@ async function tryCode() {
   if (busy) return;
   if (c.length !== 12) { msg.textContent = 'الرمز 12 رقماً، والمكتوب ' + c.length + '.'; return; }
   if (!self.crypto?.subtle) { msg.textContent = 'هذا المتصفح لا يدعم فتح الشجرة. افتح الرابط من Safari أو Chrome.'; return; }
-  busy = true; $('#go').disabled = true; $('#go').textContent = 'جاري الفتح…'; msg.textContent = '';
+  busy = true; $('#go').disabled = true; $('#go').textContent = 'جاري الفتح…'; msg.textContent = ''; $('#code').blur(); working(true);
   try {
     await boxReady.catch(() => (boxReady = loadBox()));
     let raw, d;                                      // in an Arabic line the three groups show in reverse order, so a code copied by eye is tried that way too
     for (const v of new Set([c, c.slice(8) + c.slice(4, 8) + c.slice(0, 4)])) { raw = await derive(v, BOX.salt, BOX.iter); d = await unseal(BOX, raw); if (d) break; }
-    if (d) { mem(KEY, to64(raw)); await start(d, raw); } else msg.textContent = 'الرمز غير صحيح. راجع الأرقام في الرسالة التي وصلتك.';
+    if (d) { mem(KEY, to64(raw)); lock.classList.add('splash'); return await start(d, raw); }
+    msg.textContent = 'الرمز غير صحيح. راجع الأرقام في الرسالة التي وصلتك.'; lock.classList.add('wrong'); setTimeout(() => lock.classList.remove('wrong'), 400);
   } catch (e) { console.error(e); msg.textContent = 'تعذّر الفتح. تأكد من الاتصال وحاول مرة أخرى.'; }
-  busy = false; $('#go').disabled = false; $('#go').textContent = 'افتح الشجرة';
+  lock.classList.remove('splash'); working(false); busy = false; $('#go').disabled = false; $('#go').textContent = 'افتح الشجرة';
 }
 $('#lockForm').addEventListener('submit', e => { e.preventDefault(); tryCode(); });
 $('#code').addEventListener('input', e => { const c = digits(e.target.value).slice(0, 12); const at = digits(e.target.value.slice(0, e.target.selectionStart)).length, end = at + Math.floor(Math.max(0, Math.min(at, 12) - 1) / 4); e.target.value = four(c); e.target.setSelectionRange(end, end); $('#lockMsg').textContent = ''; if (c.length === 12) tryCode(); });
@@ -178,7 +208,7 @@ $$('[data-t]').forEach(b => b.addEventListener('click', () => {
 }));
 
 /* ================= radial ================= */
-const RING = 156, rSvg = $('#radSvg'), rG = S('g', {}, rSvg), rz = zoomer(rSvg, rG); let rPos = new Map(), radReady = false;
+const RING = 156, rSvg = $('#radSvg'), rG = S('g', {}, S('g', {class: 'spin'}, rSvg)), rz = zoomer(rSvg, rG); let rPos = new Map(), radReady = false;
 const rBox = () => { const v = [...rPos.values()], xs = v.map(a => a.x), ys = v.map(a => a.y), x = Math.min(...xs) - 70, y = Math.min(...ys) - 70; return {x, y, w: Math.max(...xs) + 70 - x, h: Math.max(...ys) + 70 - y}; };
 function drawRadial() {
   rG.textContent = ''; const {rings} = radial(root), on = pathIds(cur); rPos = new Map();
@@ -513,14 +543,18 @@ async function start(d, raw) {
   if (back && await fingerprint(back.T, back.A) === from) { back = null; mem(DRAFT, null); }
   const same = back && back.from === from;
   if (same) { T = back.T; A = {...back.A, token: A.token, repo: A.repo, mail: A.mail}; log = back.log; }
-  setTitle(T.title); model(); $('#lock').hidden = true; $('#app').hidden = false; dispatchEvent(new CustomEvent('opened', {detail: mode}));      // for the counter
+  setTitle(T.title); model(); $('#app').hidden = false; dispatchEvent(new CustomEvent('opened', {detail: mode}));      // for the counter
   firstOpen(); cur = root; bar();
   lastHash = null; route(); addEventListener('hashchange', route);
+  await unveil();
   if (back && !same) ask('عندك تعديلات قديمة لم تُنشر', `نُشرت نسخة أحدث بعدها. التعديلات: ${back.log.map(esc).join('؛ ')}`, 'احذف القديمة وابدأ من الأحدث', () => mem(DRAFT, null));
   else if (back) toast('رجعت تعديلاتك التي لم تُنشر');
 }
 (async () => {
-  const k = mem(KEY); if (!k || !self.crypto?.subtle) return;
-  try { await boxReady; const raw = un64(k), d = await unseal(BOX, raw); d ? await start(d, raw) : mem(KEY, null); } catch (e) { console.error(e); }
+  const k = mem(KEY), form = () => { delete doc.dataset.known; working(false); };      // a returning visitor sees the drawing only, then the tree
+  if (!k || !self.crypto?.subtle) return form();
+  working(true); since = 0;
+  try { await boxReady; const raw = un64(k), d = await unseal(BOX, raw); if (d) return await start(d, raw); mem(KEY, null); } catch (e) { console.error(e); }
+  form();
 })();
 }

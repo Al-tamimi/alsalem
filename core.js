@@ -97,12 +97,18 @@ const frame = (P, spot, pad) => {                                               
   const q = P.map(spot), xs = q.map(v => v[0]), ys = q.map(v => v[1]), x = Math.min(...xs) - pad, y = Math.min(...ys) - pad;
   return [x, y, Math.max(...xs) + pad - x, Math.max(...ys) + pad - y].map(v => v.toFixed(0)).join(' ');
 };
-/** The shape of the family without any name: lock screen, PDF cover, icons. */
-function art(t) {
-  const {P, top} = link(t), R = 100; radial(top);
-  const lines = P.filter(p => p.up).map(p => curve((p.gen - 2) * R, p.up.a, (p.gen - 1) * R, p.a)).join('');
-  const dots = P.map(p => { const [x, y] = polar((p.gen - 1) * R, p.a); return `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${p === top ? 19 : p.kids.length ? 7 : 4.6}"/>`; }).join('');
-  return `<svg viewBox="${frame(P, p => polar((p.gen - 1) * R, p.a), 16)}"><path d="${lines}"/>${dots}</svg>`;
+/** The shape of the family without any name: lock screen, PDF cover, icons. Each generation is a group with its number in --i, which times
+    the growth on the lock screen. `centred` puts the founder in the middle, so the drawing can turn around him. */
+function art(t, centred) {
+  const {P, top} = link(t), R = 100, lines = [], dots = []; radial(top);
+  const at = p => polar((p.gen - 1) * R, p.a), whole = d => d.replace(/-?\d+\.\d+/g, v => Math.round(v)), groups = a => a.map((g, i) => `<g style="--i:${i}">${g}</g>`).join('');
+  P.forEach(p => {
+    const i = p.gen - 1, [x, y] = at(p); lines[i] ??= ''; dots[i] ??= '';
+    if (p.up) lines[i] += `<path pathLength="1" d="${whole(curve((i - 1) * R, p.up.a, i * R, p.a))}"/>`;
+    dots[i] += `<circle${p === top ? ' class="top"' : ''} cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${p === top ? 19 : p.kids.length ? 7 : 4.6}"/>`;
+  });
+  const h = (Math.max(...P.map(p => p.gen)) - 1) * R + 14;                      // the longest branch, so nothing is cut while it turns
+  return `<svg viewBox="${centred ? `${-h} ${-h} ${2 * h} ${2 * h}` : frame(P, at, 16)}"><g class="ln">${groups(lines)}</g>${groups(dots)}</svg>`;
 }
 
 /* ================= PDF: book (A4) and wall poster (A1) ================= */
